@@ -9,9 +9,9 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"
     tools:ignore="MissingTranslation">
     <!-- Name of Android spell checker service. The app name should not be translated. -->
-    <string name="spell_checker_service_name">HeliBoard Spell Checker</string>
+    <string name="spell_checker_service_name">HeliBoard Custom Spell Checker</string>
     <!-- Title for IME settings screen. The app name should not be translated. -->
-    <string name="ime_settings">HeliBoard Settings</string>
+    <string name="ime_settings">HeliBoard Custom Settings</string>
     <!-- Title for the spell checking service settings screen. The app name should not be translated. -->
     <string name="android_spell_checker_settings">HeliBoard Spell Checker Settings</string>
     <!-- Option to provide vibrate/haptic feedback on keypress -->
@@ -204,6 +204,12 @@
     <string name="gesture_fast_typing_cooldown_instant">Always start instantly</string>
     <!-- Title of the setting to adjust the gesture trail fadeout duration-->
     <string name="gesture_trail_fadeout_duration">Gesture trail lifespan</string>
+    <!-- Title of the setting to adjust the gesture trail color saturation -->
+    <string name="gesture_trail_color_saturation">Gesture trail color saturation</string>
+    <!-- Title of the setting to adjust the gesture trail color brightness -->
+    <string name="gesture_trail_color_brightness">Gesture trail color brightness</string>
+    <!-- Title of the setting to adjust the gesture trail color angle step between swipes -->
+    <string name="gesture_trail_color_hue_step">Gesture trail color angle step</string>
     <!-- Preferences item for enabling clipboard history -->
     <string name="enable_clipboard_history">Enable clipboard history</string>
     <!-- Description for enabling/disabling clipboard history mentioning that if disabled, clipboard content is pasted -->

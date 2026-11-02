@@ -23,12 +23,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -39,8 +41,13 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.WithSmallTitle
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
+import helium314.keyboard.settings.dialogs.drawDefaultTickMark
+import helium314.keyboard.settings.dialogs.performSliderDefaultSnapHaptic
+import helium314.keyboard.settings.dialogs.performSliderStepHaptic
+import helium314.keyboard.settings.dialogs.snapSliderValueToDefault
 import helium314.keyboard.latin.utils.previewDark
 import androidx.core.content.edit
+import kotlin.math.roundToInt
 
 // actual key for each setting is baseKey with one _true/_false appended per dimension (need to keep order!)
 // should dimension checkboxes have any other effect than just showing / hiding sliders?
@@ -92,9 +99,11 @@ private fun KeyboardScaleDialog(
     val (variants, keys) = createVariantsAndKeys(dimensions, baseKey)
     val foldedString = stringResource(R.string.folded) // we want to hide foldable settings for non-foldable phones
     val ctx = LocalContext.current
+    val view = LocalView.current
     var checked by remember { mutableStateOf(dimensions.map { FoldableUtils.isFoldable || !it.contains(foldedString) }) }
     val prefs = ctx.prefs()
     val done = remember { mutableMapOf<String, () -> Unit>() }
+    val tickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
 
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
@@ -118,10 +127,14 @@ private fun KeyboardScaleDialog(
                     }
                     variants.forEachIndexed { i, variant ->
                         val key = keys[i]
-                        var sliderPosition by remember { mutableFloatStateOf(prefs.getFloat(key, defaultValues[i])) }
+                        val defaultVal = defaultValues[i]
+                        val initialVal = prefs.getFloat(key, defaultVal)
+                        var sliderPosition by remember { mutableFloatStateOf(initialVal) }
+                        var wasAtDefault by remember { mutableStateOf(initialVal == defaultVal) }
+                        var lastStepValue by remember { mutableIntStateOf((initialVal * 100f).roundToInt()) }
                         if (!done.contains(variant))
                             done[variant] = {
-                                if (sliderPosition == defaultValues[i])
+                                if (sliderPosition == defaultVal)
                                     prefs.edit { remove(key) }
                                 else
                                     prefs.edit { putFloat(key, sliderPosition) }
@@ -133,8 +146,21 @@ private fun KeyboardScaleDialog(
                             WithSmallTitle(variant.ifEmpty { stringResource(R.string.button_default) }) {
                                 Slider(
                                     value = sliderPosition,
-                                    onValueChange = { sliderPosition = it },
+                                    onValueChange = { raw ->
+                                        val snapped = snapSliderValueToDefault(raw, defaultVal, range)
+                                        val nowAtDefault = snapped == defaultVal
+                                        val currentStep = (snapped * 100f).roundToInt()
+                                        if (nowAtDefault && !wasAtDefault) {
+                                            performSliderDefaultSnapHaptic(view)
+                                        } else if (currentStep != lastStepValue) {
+                                            performSliderStepHaptic(view)
+                                        }
+                                        wasAtDefault = nowAtDefault
+                                        lastStepValue = currentStep
+                                        sliderPosition = snapped
+                                    },
                                     valueRange = range,
+                                    modifier = Modifier.drawDefaultTickMark(defaultVal, range, tickColor),
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -142,7 +168,11 @@ private fun KeyboardScaleDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(positionString(sliderPosition))
-                                    TextButton({ sliderPosition = defaultValues[i] }) { Text(stringResource(R.string.button_default)) }
+                                    TextButton({
+                                        sliderPosition = defaultVal
+                                        wasAtDefault = true
+                                        lastStepValue = (defaultVal * 100f).roundToInt()
+                                    }) { Text(stringResource(R.string.button_default)) }
                                 }
                                 Spacer(Modifier.height(6.dp))
                             }

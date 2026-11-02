@@ -14,6 +14,7 @@ import android.graphics.Rect;
 import android.os.SystemClock;
 
 import helium314.keyboard.latin.common.ResizableIntArray;
+import helium314.keyboard.latin.settings.Defaults;
 
 /**
  * This class holds drawing points to represent a gesture trail. The gesture trail may contain
@@ -28,15 +29,120 @@ final class GestureTrailDrawingPoints {
     public static final int POINT_TYPE_SAMPLED = 1;
     public static final int POINT_TYPE_INTERPOLATED = 2;
 
+    // Default OpenBoard/Material Teal 200 (#80CBC4) in HSV: H = 174.4°, S = 37% (0.37),
+    // V = 203/255 ≈ 79.6% (default slider 80%). Every new gesture stroke advances the hue by the
+    // configured angle step (default 138°, matching the golden angle ~137.5°) while using the
+    // configured saturation (0..100%) and brightness/value (0..100%).
+    static final float DEFAULT_TEAL_HUE = 174.4f;
+    static final float DEFAULT_TRAIL_VALUE = 203.0f / 255.0f;
+
+    private static int sNextStrokeColorIndex = 0;
+
+    static synchronized int nextTrailColor() {
+        return nextTrailColor(
+                Defaults.PREF_GESTURE_TRAIL_COLOR_SATURATION,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_HUE_STEP);
+    }
+
+    static synchronized int nextTrailColor(final int saturationPercent, final int hueStepDegrees) {
+        return nextTrailColor(
+                saturationPercent,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS,
+                hueStepDegrees);
+    }
+
+    static synchronized int nextTrailColor(final int saturationPercent,
+            final int brightnessPercent, final int hueStepDegrees) {
+        final int color = getTrailColorForIndex(
+                sNextStrokeColorIndex, saturationPercent, brightnessPercent, hueStepDegrees);
+        sNextStrokeColorIndex++;
+        return color;
+    }
+
+    static synchronized void resetStrokeColorIndexForTest() {
+        sNextStrokeColorIndex = 0;
+    }
+
+    static int getTrailColorForIndex(final int index) {
+        return getTrailColorForIndex(
+                index,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_SATURATION,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_HUE_STEP);
+    }
+
+    static int getTrailColorForIndex(final int index, final int saturationPercent,
+            final int hueStepDegrees) {
+        return getTrailColorForIndex(
+                index,
+                saturationPercent,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS,
+                hueStepDegrees);
+    }
+
+    static int getTrailColorForIndex(final int index, final int saturationPercent,
+            final int brightnessPercent, final int hueStepDegrees) {
+        final int clampedStep = Math.max(0, Math.min(360, hueStepDegrees));
+        final float saturation = Math.max(0.0f, Math.min(1.0f, saturationPercent / 100.0f));
+        final float value = (brightnessPercent == Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS)
+                ? DEFAULT_TRAIL_VALUE
+                : Math.max(0.0f, Math.min(1.0f, brightnessPercent / 100.0f));
+        final float hue = (DEFAULT_TEAL_HUE + (index & 0x7fffffff) * (float)clampedStep) % 360.0f;
+        return hsvToColor(0xFF, hue, saturation, value);
+    }
+
+    static int hsvToColor(final int alpha, final float hue, final float saturation,
+            final float value) {
+        final float h = ((hue % 360.0f) + 360.0f) % 360.0f;
+        final float c = value * saturation;
+        final float x = c * (1.0f - Math.abs(((h / 60.0f) % 2.0f) - 1.0f));
+        final float m = value - c;
+        final float rPrime;
+        final float gPrime;
+        final float bPrime;
+        if (h < 60.0f) {
+            rPrime = c;
+            gPrime = x;
+            bPrime = 0.0f;
+        } else if (h < 120.0f) {
+            rPrime = x;
+            gPrime = c;
+            bPrime = 0.0f;
+        } else if (h < 180.0f) {
+            rPrime = 0.0f;
+            gPrime = c;
+            bPrime = x;
+        } else if (h < 240.0f) {
+            rPrime = 0.0f;
+            gPrime = x;
+            bPrime = c;
+        } else if (h < 300.0f) {
+            rPrime = x;
+            gPrime = 0.0f;
+            bPrime = c;
+        } else {
+            rPrime = c;
+            gPrime = 0.0f;
+            bPrime = x;
+        }
+        final int r = Math.min(255, Math.max(0, Math.round((rPrime + m) * 255.0f)));
+        final int g = Math.min(255, Math.max(0, Math.round((gPrime + m) * 255.0f)));
+        final int b = Math.min(255, Math.max(0, Math.round((bPrime + m) * 255.0f)));
+        return ((alpha & 0xFF) << 24) | (r << 16) | (g << 8) | b;
+    }
+
     private static final int DEFAULT_CAPACITY = GestureStrokeDrawingPoints.PREVIEW_CAPACITY;
 
-    // These three {@link ResizableIntArray}s should be synchronized by {@link #mEventTimes}.
+    // These {@link ResizableIntArray}s should be synchronized by {@link #mEventTimes}.
     private final ResizableIntArray mXCoordinates = new ResizableIntArray(DEFAULT_CAPACITY);
     private final ResizableIntArray mYCoordinates = new ResizableIntArray(DEFAULT_CAPACITY);
     private final ResizableIntArray mEventTimes = new ResizableIntArray(DEFAULT_CAPACITY);
+    private final ResizableIntArray mPointColors = new ResizableIntArray(DEFAULT_CAPACITY);
     private final ResizableIntArray mPointTypes = new ResizableIntArray(
             DEBUG_SHOW_POINTS ? DEFAULT_CAPACITY : 0);
     private int mCurrentStrokeId = -1;
+    private int mCurrentStrokeColor = getTrailColorForIndex(0);
     // The wall time of the zero value in {@link #mEventTimes}
     private long mCurrentTimeBase;
     private int mTrailStartIndex;
@@ -59,12 +165,41 @@ final class GestureTrailDrawingPoints {
     }
 
     public void addStroke(final GestureStrokeDrawingPoints stroke, final long downTime) {
+        addStroke(stroke, downTime,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_SATURATION,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_HUE_STEP);
+    }
+
+    public void addStroke(final GestureStrokeDrawingPoints stroke, final long downTime,
+            final GestureTrailDrawingParams params) {
+        final int saturation = (params != null)
+                ? params.mTrailColorSaturation
+                : Defaults.PREF_GESTURE_TRAIL_COLOR_SATURATION;
+        final int brightness = (params != null)
+                ? params.mTrailColorBrightness
+                : Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS;
+        final int hueStep = (params != null)
+                ? params.mTrailColorHueStep
+                : Defaults.PREF_GESTURE_TRAIL_COLOR_HUE_STEP;
+        addStroke(stroke, downTime, saturation, brightness, hueStep);
+    }
+
+    public void addStroke(final GestureStrokeDrawingPoints stroke, final long downTime,
+            final int saturationPercent, final int hueStepDegrees) {
+        addStroke(stroke, downTime, saturationPercent,
+                Defaults.PREF_GESTURE_TRAIL_COLOR_BRIGHTNESS, hueStepDegrees);
+    }
+
+    public void addStroke(final GestureStrokeDrawingPoints stroke, final long downTime,
+            final int saturationPercent, final int brightnessPercent, final int hueStepDegrees) {
         synchronized (mEventTimes) {
-            addStrokeLocked(stroke, downTime);
+            addStrokeLocked(stroke, downTime, saturationPercent, brightnessPercent, hueStepDegrees);
         }
     }
 
-    private void addStrokeLocked(final GestureStrokeDrawingPoints stroke, final long downTime) {
+    private void addStrokeLocked(final GestureStrokeDrawingPoints stroke, final long downTime,
+            final int saturationPercent, final int brightnessPercent, final int hueStepDegrees) {
         final int trailSize = mEventTimes.getLength();
         stroke.appendPreviewStroke(mEventTimes, mXCoordinates, mYCoordinates, mPointTypes);
         if (mEventTimes.getLength() == trailSize) {
@@ -94,6 +229,32 @@ final class GestureTrailDrawingPoints {
             xCoords[trailSize] = markAsDownEvent(xCoords[trailSize]);
             mCurrentTimeBase = downTime - eventTimes[trailSize];
             mCurrentStrokeId = strokeId;
+            mCurrentStrokeColor = nextTrailColor(
+                    saturationPercent, brightnessPercent, hueStepDegrees);
+        }
+        final int newTrailSize = mEventTimes.getLength();
+        if (newTrailSize > lastInterpolatedIndex) {
+            mPointColors.fill(mCurrentStrokeColor, lastInterpolatedIndex,
+                    newTrailSize - lastInterpolatedIndex);
+        }
+        mPointColors.setLength(newTrailSize);
+    }
+
+    int getPointCountForTest() {
+        synchronized (mEventTimes) {
+            return mEventTimes.getLength();
+        }
+    }
+
+    int getPointColorForTest(final int index) {
+        synchronized (mEventTimes) {
+            return mPointColors.get(index);
+        }
+    }
+
+    boolean isDownEventPointForTest(final int index) {
+        synchronized (mEventTimes) {
+            return isDownEventXCoord(mXCoordinates.get(index));
         }
     }
 
@@ -105,10 +266,11 @@ final class GestureTrailDrawingPoints {
      *
      * @param elapsedTime the elapsed time since a trail has been made.
      * @param params gesture trail display parameters
-     * @return the width of a gesture trail
+     * @return the alpha of a gesture trail
      */
     private static int getAlpha(final int elapsedTime, final GestureTrailDrawingParams params) {
-        final int fullAlpha = Color.alpha(params.mTrailColor);
+        final int paramAlpha = params.mTrailColor >>> 24;
+        final int fullAlpha = (paramAlpha != 0) ? paramAlpha : 0xFF;
         if (elapsedTime < params.mFadeoutStartDelay) {
             return fullAlpha;
         }
@@ -162,6 +324,7 @@ final class GestureTrailDrawingPoints {
         final int[] eventTimes = mEventTimes.getPrimitiveArray();
         final int[] xCoords = mXCoordinates.getPrimitiveArray();
         final int[] yCoords = mYCoordinates.getPrimitiveArray();
+        final int[] pointColors = mPointColors.getPrimitiveArray();
         final int[] pointTypes = mPointTypes.getPrimitiveArray();
         final int sinceDown = (int)(SystemClock.uptimeMillis() - mCurrentTimeBase);
         int startIndex;
@@ -175,7 +338,6 @@ final class GestureTrailDrawingPoints {
         mTrailStartIndex = startIndex;
 
         if (startIndex < trailSize) {
-            paint.setColor(params.mTrailColor);
             paint.setStyle(Paint.Style.FILL);
             final RoundedLine roundedLine = mRoundedLine;
             int p1x = getXCoordValue(xCoords[startIndex]);
@@ -193,10 +355,12 @@ final class GestureTrailDrawingPoints {
                     final float body2 = r2 * params.mTrailBodyRatio;
                     final Path path = roundedLine.makePath(p1x, p1y, body1, p2x, p2y, body2);
                     if (!path.isEmpty()) {
+                        final int trailColor = pointColors[i];
+                        paint.setColor(trailColor);
                         roundedLine.getBounds(mRoundedLineBounds);
                         if (params.mTrailShadowEnabled) {
                             final float shadow2 = r2 * params.mTrailShadowRatio;
-                            paint.setShadowLayer(shadow2, 0.0f, 0.0f, params.mTrailColor);
+                            paint.setShadowLayer(shadow2, 0.0f, 0.0f, trailColor);
                             final int shadowInset = -(int)Math.ceil(shadow2);
                             mRoundedLineBounds.inset(shadowInset, shadowInset);
                         }
@@ -223,6 +387,7 @@ final class GestureTrailDrawingPoints {
                 System.arraycopy(eventTimes, startIndex, eventTimes, 0, newSize);
                 System.arraycopy(xCoords, startIndex, xCoords, 0, newSize);
                 System.arraycopy(yCoords, startIndex, yCoords, 0, newSize);
+                System.arraycopy(pointColors, startIndex, pointColors, 0, newSize);
                 if (DEBUG_SHOW_POINTS) {
                     System.arraycopy(pointTypes, startIndex, pointTypes, 0, newSize);
                 }
@@ -230,6 +395,7 @@ final class GestureTrailDrawingPoints {
             mEventTimes.setLength(newSize);
             mXCoordinates.setLength(newSize);
             mYCoordinates.setLength(newSize);
+            mPointColors.setLength(newSize);
             if (DEBUG_SHOW_POINTS) {
                 mPointTypes.setLength(newSize);
             }

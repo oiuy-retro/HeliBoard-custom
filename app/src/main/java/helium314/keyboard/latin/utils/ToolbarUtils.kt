@@ -137,12 +137,19 @@ val defaultToolbarPref by lazy {
             others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
 }
 
-val defaultPinnedToolbarPref = entries.filterNot { it == CLOSE_HISTORY }.joinToString(Separators.ENTRY) {
-    it.name + Separators.KV + false
+// OpenBoard-style strip: voice and clipboard keys permanently shown to the right of the suggestions
+// (see OpenBoard res/layout/suggestions_strip.xml: suggestions_strip_voice_key, suggestions_strip_clipboard_key)
+val defaultPinnedToolbarPref by lazy {
+    val default = listOf(VOICE, CLIPBOARD)
+    val others = entries.filterNot { it in default || it == CLOSE_HISTORY }
+    default.joinToString(Separators.ENTRY) { it.name + Separators.KV + true } + Separators.ENTRY +
+            others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
 }
 
 val defaultClipboardToolbarPref by lazy {
-    val default = listOf(CLEAR_CLIPBOARD, UP, DOWN, LEFT, RIGHT, UNDO, CUT, COPY, PASTE, SELECT_WORD, CLOSE_HISTORY)
+    // OpenBoard-style: only the clear key, and no close key (the clipboard strip has an "ABC" key on the left).
+    // ClipboardHistoryView ignores this setting and always shows only the clear key.
+    val default = listOf(CLEAR_CLIPBOARD)
     val others = entries.filterNot { it in default }
     default.joinToString(Separators.ENTRY) { it.name + Separators.KV + true } + Separators.ENTRY +
             others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
