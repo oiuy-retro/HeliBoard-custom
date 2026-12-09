@@ -83,6 +83,7 @@ fun PreferencesScreen(
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_USE_FILES else null,
         if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
             Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT else null,
+        Settings.PREF_CLEAN_COPIED_LINKS,
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -195,6 +196,9 @@ fun createPreferencesSettings(context: Context) = listOf(
         SwitchPreference(it, Defaults.PREF_CLIPBOARD_USE_FILES) {
             ClipboardDao.getInstance(ctx)?.cleanupFiles(ctx.prefs())
         }
+    },
+    Setting(context, Settings.PREF_CLEAN_COPIED_LINKS, R.string.clean_copied_links, R.string.clean_copied_links_summary) {
+        SwitchPreference(it, Defaults.PREF_CLEAN_COPIED_LINKS)
     },
     Setting(context, Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, R.string.clipboard_history_max_file_size) { setting ->
         val ctx = LocalContext.current

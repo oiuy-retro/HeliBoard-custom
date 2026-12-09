@@ -4,12 +4,34 @@ All notable changes to this custom build of HeliBoard are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 All custom releases keep upstream's version name **4.3-beta1** (`versionCode` 4300 in `custom-v1`,
-4301 in `custom-v2`, 4302 in `custom-v3`, 4303 in `custom-v4`, 4304 in `custom-v5`) and are built from upstream `main` at
+4301 in `custom-v2`, 4302 in `custom-v3`, 4303 in `custom-v4`, 4304 in `custom-v5`, 4305 in `custom-v6`) and are built from upstream `main` at
 `e97acdbe` (the `v4.3-beta1` tag). They're
 published as GitHub prereleases and told apart by their tag. From `custom-v1` on, they're release
 builds with the package `helium314.keyboard.custom`. The earlier test build was a debug build
 (`helium314.keyboard.debug`). For changes in the app itself, see the
 [upstream project](https://github.com/HeliBorg/HeliBoard).
+
+## [custom-v6] - 2026-12-09
+
+### Added
+- **Tracking removed from copied links.** When the copied text is a single http or https link, the
+  keyboard removes known tracking and puts the cleaned link on the system clipboard, in place of the
+  original, with the same label. The cleaned link is what goes into the clipboard history. Removed:
+  `utm_*`, `pk_*`, `mtm_*`, `fbclid`, `gclid`, `gclsrc`, `dclid`, `gbraid`, `wbraid`, `msclkid`,
+  `mc_cid`, `mc_eid`, `igsh`, `igshid`, `yclid`, `_hsenc`, `_hsmi`, `mkt_tok`, `oly_anon_id`,
+  `oly_enc_id`, `vero_id`, `ref` (not on code hosting sites), `ref_src`, `ref_url`, `spm`, `share_id`,
+  `_ga`, `_gl`, `srsltid`; `si` on YouTube and Spotify; `feature=share` on YouTube; `s` and `t` on
+  x.com and twitter.com; `trk`, `trkCampaign` and `rcm` on LinkedIn. Amazon product links become
+  `https://www.amazon.<domain>/dp/<ASIN>`. Google, Facebook, Instagram and YouTube redirect links are
+  replaced by the link they point to. All other parameters, fragments and the rest of the link are
+  left as they are.
+- **"Remove tracking from copied links"** switch in Settings → Preferences → Clipboard history, on by
+  default.
+- New `UrlTrackingCleaner` object with 25 unit tests.
+
+### Changed
+- `versionCode` bumped from `4304` to `4305` so `custom-v6` installs cleanly as an update over
+  `custom-v5`.
 
 ## [custom-v5] - 2026-10-22
 
@@ -130,6 +152,7 @@ Debug test build, package `helium314.keyboard.debug`.
 ### Added
 - Unit test `symbols layouts match OpenBoard`.
 
+[custom-v6]: https://github.com/oiuy-retro/HeliBoard-custom/releases/tag/custom-v6
 [custom-v5]: https://github.com/oiuy-retro/HeliBoard-custom/releases/tag/custom-v5
 [custom-v4]: https://github.com/oiuy-retro/HeliBoard-custom/releases/tag/custom-v4
 [custom-v3]: https://github.com/oiuy-retro/HeliBoard-custom/releases/tag/custom-v3

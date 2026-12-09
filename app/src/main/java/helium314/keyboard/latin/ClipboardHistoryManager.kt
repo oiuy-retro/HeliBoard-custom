@@ -33,6 +33,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.UrlTrackingCleaner
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
@@ -60,10 +61,49 @@ class ClipboardHistoryManager(
     }
 
     override fun onPrimaryClipChanged() {
+        // Replace a copied link with its cleaned version first (works without clipboard history too).
+        // The replacement triggers this listener again, but the cleaned link needs no more cleaning,
+        // so that second call just stores it (in the history, if enabled).
+        if (cleanCopiedLink()) {
+            dontShowCurrentSuggestion = false
+            return
+        }
         // Make sure we read clipboard content only if history settings is set
         if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
             fetchPrimaryClip()
             dontShowCurrentSuggestion = false
+        }
+    }
+
+    /**
+     * If the primary clip is a single http(s) link with tracking, replaces it with the cleaned link
+     * (keeping the label) and returns true. The tracked link is then not stored in the history.
+     * If replacing fails, the cleaned link is stored in the history instead and false is returned.
+     */
+    private fun cleanCopiedLink(): Boolean {
+        if (tempPrimaryClip) return false
+        if (!latinIME.prefs().getBoolean(Settings.PREF_CLEAN_COPIED_LINKS, Defaults.PREF_CLEAN_COPIED_LINKS)) return false
+        val clipData = try { clipboardManager.primaryClip } catch (_: Exception) { null } ?: return false
+        if (clipData.itemCount != 1) return false
+        val description = clipData.description ?: return false
+        if (!description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)) return false
+        // do not touch sensitive clips, and clips with more than plain text (html, uri, intent)
+        if (ClipboardManagerCompat.getClipSensitivity(description) == true) return false
+        val item = clipData.getItemAt(0) ?: return false
+        if (item.htmlText != null || item.uri != null || item.intent != null) return false
+        val text = item.text?.toString() ?: return false
+        val cleaned = UrlTrackingCleaner.clean(text) ?: return false
+        // the cleaned link must not need cleaning again, otherwise writing it could loop
+        if (UrlTrackingCleaner.clean(cleaned) != null) return false
+        return try {
+            clipboardManager.setPrimaryClip(ClipData.newPlainText(description.label, cleaned))
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "could not replace link in primary clip", e)
+            // at least keep the tracked link out of the history
+            if (latinIME.mSettings.current.mClipboardHistoryEnabled)
+                clipboardDao?.addClip(ClipboardManagerCompat.getClipTimestamp(clipData), false, cleaned)
+            false
         }
     }
 

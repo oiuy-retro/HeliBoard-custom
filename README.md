@@ -1,6 +1,6 @@
 # HeliBoard — Custom Build
 
-A personal build of the HeliBoard keyboard with an OpenBoard-style suggestion strip, OpenBoard's symbol layouts, a clipboard view without the bottom key row, a longer gesture trail that changes color on every swipe, and an inverted launcher icon. It installs next to official HeliBoard.
+A personal build of the HeliBoard keyboard with an OpenBoard-style suggestion strip, OpenBoard's symbol layouts, a clipboard view without the bottom key row, a longer gesture trail that changes color on every swipe, removal of tracking from copied links, and an inverted launcher icon. It installs next to official HeliBoard.
 
 > **This is an unofficial custom build.** It is based on
 > [HeliBoard](https://github.com/HeliBorg/HeliBoard) by Helium314 and the HeliBoard contributors
@@ -137,12 +137,43 @@ The `?123` page now has 4 rows instead of 5:
   the slider's span and give a noticeably stronger haptic pulse (`28 ms` full-amplitude pulse) when
   landing on the default.
 
+### 8. Tracking is removed from copied web links
+
+When you copy text that is a single http or https link, the keyboard checks it for tracking. If it
+finds some, it replaces the copied text on the system clipboard with the cleaned link and saves the
+cleaned link (not the original) in the clipboard history. This works in any app, because it runs in
+the background while this keyboard is your active keyboard.
+
+- **Removed query parameters** (in any upper or lower case): everything starting with `utm_`, `pk_`
+  or `mtm_`, and `fbclid`, `gclid`, `gclsrc`, `dclid`, `gbraid`, `wbraid`, `msclkid`, `mc_cid`,
+  `mc_eid`, `igsh`, `igshid`, `yclid`, `_hsenc`, `_hsmi`, `mkt_tok`, `oly_anon_id`, `oly_enc_id`,
+  `vero_id`, `ref`, `ref_src`, `ref_url`, `spm`, `share_id`, `_ga`, `_gl` and `srsltid`.
+- **Only on some sites:** `si` on YouTube and Spotify, `feature=share` on YouTube, `s` and `t` on x.com
+  and twitter.com, and `trk`, `trkCampaign` and `rcm` on LinkedIn. `ref` is kept on github.com,
+  gitlab.com, bitbucket.org and codeberg.org, where it names a branch or tag.
+- **Amazon:** a link to a product becomes `https://www.amazon.<domain>/dp/<ASIN>`. Other Amazon links
+  lose the `/ref=...` part of the path and Amazon's own tracking parameters.
+- **Redirect links** from Google (`google.com/url`), Facebook (`l.facebook.com/l.php`), Instagram
+  (`l.instagram.com`) and YouTube (`youtube.com/redirect`) are replaced by the link they point to,
+  which is cleaned as well.
+- **Kept as they are:** every other parameter (for example `watch?v=` on YouTube or `?q=` in a search),
+  fragments such as `#:~:text=`, and the case and encoding of everything that stays. A fragment is
+  only changed if it consists of tracking parameters. Leftover `?`, `&` and `#` characters are dropped.
+- Text that is not exactly one link (for example a sentence that contains a link), clips marked as
+  sensitive, and clips with HTML, files or images are never changed.
+- **Setting:** Settings → Preferences → Clipboard history → "Remove tracking from copied links". It is on
+  by default and does not depend on clipboard history being enabled. Turning it off stops the
+  cleaning, but links already cleaned stay cleaned.
+- The cleaned link replaces the system clipboard, so the original link with tracking is not kept
+  anywhere by this keyboard. Copy it again with the setting off if you need it.
+
 ### Existing settings
 
 The toolbar, pinned keys and D-pad changes above are new **defaults**. If you
 restore a backup from official HeliBoard (see Install), any of these settings you had changed there
 come back as you set them. Settings you never changed get this build's defaults. The symbol layouts
 and the clipboard view changes (no bottom row, only ABC and clear history in the strip) apply in any case.
+The link cleaning setting is new, so it is on after an update.
 
 ## Install
 

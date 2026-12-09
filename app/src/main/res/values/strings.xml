@@ -220,6 +220,10 @@
     <string name="clipboard_history_pinned_first">Show pinned items on top</string>
     <!-- Preferences item for extending the clipboard history to files (images or others) -->
     <string name="clipboard_history_files">Add images and other files to clipboard history</string>
+    <!-- Preferences item for removing tracking parts (utm_source, fbclid, ...) from copied web links -->
+    <string name="clean_copied_links">Remove tracking from copied links</string>
+    <!-- Description of the preference for removing tracking from copied web links -->
+    <string name="clean_copied_links_summary">When you copy a web link, tracking parts such as utm_ and fbclid are removed from the copy and from the clipboard history</string>
     <!-- Preferences item for selecting maximum combined size of clipboard history files -->
     <string name="clipboard_history_max_file_size">Clipboard size limit</string>
     <!-- Description, used for non-image clipboard files -->

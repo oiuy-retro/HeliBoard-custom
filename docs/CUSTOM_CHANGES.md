@@ -111,3 +111,20 @@ The `namespace` (`helium314.keyboard.latin`) and all Java/Kotlin package names a
 Component names in the manifest and in `res/xml/method.xml` / `spellchecker.xml` are class names,
 not the application id, so they work with the new id. The public broadcast action
 `helium314.keyboard.latin.ACTION_SEND_INTENT` (for automation apps) is unchanged.
+
+## 7. Clipboard link cleaner
+
+Not based on OpenBoard or upstream HeliBoard.
+
+| File | Change |
+|---|---|
+| `app/src/main/java/helium314/keyboard/latin/utils/UrlTrackingCleaner.kt` | New pure Kotlin object (no Android classes). `clean(text)` returns the cleaned link, or null if the text is not a single http or https link or nothing needs to change. It parses scheme, authority, path, query and fragment by hand, so what stays is byte for byte what was copied. It unwraps redirect links (at most three levels), canonicalizes Amazon product links, removes tracking query parameters (global list, prefix list, and per-host rules), drops tracking in a key=value fragment, and drops empty `?`, `&` and `#`. A query is never removed as a whole; only the named parameters are. |
+| `app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt` | `onPrimaryClipChanged()` first calls `cleanCopiedLink()`. It only acts on a single plain-text item without HTML, URI or intent, and not on clips marked sensitive. If the text changes, it calls `setPrimaryClip(ClipData.newPlainText(label, cleaned))` with the original label and returns without saving the tracked text. The write fires the listener again. The cleaned link needs no more cleaning, so the second call saves it in the history as usual. The cleaned link is only written if cleaning it again gives no change, so a write can't loop. If `setPrimaryClip` throws, the cleaned link is saved in the history and the clipboard is left alone. It does not depend on the history setting. The clip present when the keyboard starts is not cleaned. |
+| `app/src/main/java/helium314/keyboard/latin/settings/Settings.java`, `Defaults.kt` | `PREF_CLEAN_COPIED_LINKS` (`clean_copied_links`), default `true`. |
+| `app/src/main/java/helium314/keyboard/settings/screens/PreferencesScreen.kt` | Switch in the "Clipboard history" category, shown whether or not history is enabled. |
+| `app/src/main/res/values/strings.xml` | `clean_copied_links` and `clean_copied_links_summary` (English only). |
+| `app/src/test/java/helium314/keyboard/latin/UrlTrackingCleanerTest.kt` | 25 unit tests: not-a-link input, white space, unchanged links, each parameter and rule, host-specific rules and look-alike hosts, Amazon, redirects, empty leftovers, fragments, query kept, exact preservation, encoded names, idempotence. |
+
+Not removed on purpose: parameters that change what a page shows (`v`, `q`, `list`, `t` on YouTube,
+`k` on Amazon, and so on). `ref` is kept on code hosting sites. Parameters outside the list are kept
+even if they look like tracking.
